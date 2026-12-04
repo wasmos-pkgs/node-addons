@@ -1,0 +1,25 @@
+wasmos: on wasm64, skip `sys::setup()` (see napi-sys) and export `napi_register_wasm_v1`,
+the initializer WasmOS's Node looks up (node_api.h's `__wasm__` NAPI_MODULE_INITIALIZER).
+
+diff --git a/src/bindgen_runtime/module_register.rs b/src/bindgen_runtime/module_register.rs
+index 3689136..3b42649 100644
+--- a/src/bindgen_runtime/module_register.rs
++++ b/src/bindgen_runtime/module_register.rs
+@@ -303,7 +303,7 @@ pub fn register_class(
+ ) {
+ }
+ 
+-#[cfg(all(target_family = "wasm", not(feature = "noop")))]
++#[cfg(all(any(target_family = "wasm", target_arch = "wasm64"), not(feature = "noop")))]
+ #[no_mangle]
+ unsafe extern "C" fn napi_register_wasm_v1(
+   env: sys::napi_env,
+@@ -821,7 +821,7 @@ pub unsafe extern "C" fn napi_register_module_v1(
+ ) -> sys::napi_value {
+   #[cfg(any(
+     target_env = "msvc",
+-    all(not(target_family = "wasm"), feature = "dyn-symbols")
++    all(not(target_family = "wasm"), not(target_arch = "wasm64"), feature = "dyn-symbols")
+   ))]
+   unsafe {
+     sys::setup();

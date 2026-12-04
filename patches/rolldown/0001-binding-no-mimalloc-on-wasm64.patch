@@ -1,0 +1,15 @@
+diff --git a/crates/rolldown_binding/Cargo.toml b/crates/rolldown_binding/Cargo.toml
+index d93a47f..44abb33 100644
+--- a/crates/rolldown_binding/Cargo.toml
++++ b/crates/rolldown_binding/Cargo.toml
+@@ -77,7 +77,9 @@ url = { workspace = true }
+ mimalloc-safe = { workspace = true, features = ["skip_collect_on_exit", "v3"] }
+ rolldown_tracking_allocator = { workspace = true, optional = true }
+ 
+-[target.'cfg(all(any(target_os = "linux", target_os = "freebsd"), not(target_arch = "aarch64"), not(target_env = "ohos")))'.dependencies]
++# wasmos: wasm64-submilli-linux-musl is target_os = "linux" but not wasm family; it builds with
++# `default_global_allocator` (musl malloc), so mimalloc's C sources are not compiled.
++[target.'cfg(all(any(target_os = "linux", target_os = "freebsd"), not(target_arch = "aarch64"), not(target_arch = "wasm64"), not(target_env = "ohos")))'.dependencies]
+ mimalloc-safe = { workspace = true, features = ["skip_collect_on_exit", "local_dynamic_tls", "v3"] }
+ rolldown_tracking_allocator = { workspace = true, optional = true }
+ 

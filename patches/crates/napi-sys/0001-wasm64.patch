@@ -1,0 +1,56 @@
+wasmos: no `dyn-symbols` on wasm64. N-API functions are plain extern imports that
+WasmOS's dynamic loader binds against `node` by name when the side module loads, as for
+node-gyp addons, instead of libloading dlopen(NULL)+dlsym at registration.
+
+diff --git a/src/functions.rs b/src/functions.rs
+index 6039578..915725d 100644
+--- a/src/functions.rs
++++ b/src/functions.rs
+@@ -907,7 +907,7 @@ fn find_node_library() -> Result<libloading::Library, libloading::Error> {
+ 
+ #[cfg(any(
+   target_env = "msvc",
+-  all(not(target_family = "wasm"), feature = "dyn-symbols")
++  all(not(target_family = "wasm"), not(target_arch = "wasm64"), feature = "dyn-symbols")
+ ))]
+ pub(super) unsafe fn load_all() -> Result<libloading::Library, libloading::Error> {
+   #[cfg(windows)]
+diff --git a/src/lib.rs b/src/lib.rs
+index 9decf36..0ef5c8c 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -4,7 +4,7 @@
+ 
+ #[cfg(any(
+   target_env = "msvc",
+-  all(not(target_family = "wasm"), feature = "dyn-symbols")
++  all(not(target_family = "wasm"), not(target_arch = "wasm64"), feature = "dyn-symbols")
+ ))]
+ #[inline(never)]
+ unsafe fn load_symbol(
+@@ -19,7 +19,7 @@ unsafe fn load_symbol(
+ 
+ #[cfg(any(
+   target_env = "msvc",
+-  all(not(target_family = "wasm"), feature = "dyn-symbols")
++  all(not(target_family = "wasm"), not(target_arch = "wasm64"), feature = "dyn-symbols")
+ ))]
+ macro_rules! generate {
+   (@stub_fn $name:ident($($param:ident: $ptype:ty,)*) -> napi_status) => {
+@@ -107,6 +107,7 @@ macro_rules! generate {
+ 
+ #[cfg(any(
+   target_family = "wasm",
++  target_arch = "wasm64",
+   all(not(target_env = "msvc"), not(feature = "dyn-symbols"))
+ ))]
+ macro_rules! generate {
+@@ -135,7 +136,7 @@ pub use types::*;
+ 
+ #[cfg(any(
+   target_env = "msvc",
+-  all(not(target_family = "wasm"), feature = "dyn-symbols")
++  all(not(target_family = "wasm"), not(target_arch = "wasm64"), feature = "dyn-symbols")
+ ))]
+ /// Loads N-API symbols from host process.
+ /// Must be called at least once before using any functions in bindings or

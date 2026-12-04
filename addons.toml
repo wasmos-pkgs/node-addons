@@ -1,0 +1,52 @@
+# Declarative catalog of Node.js native addons built for WasmOS (`wasm64-submilli-linux-musl`).
+#
+# Inside WasmOS, Node reports `process.platform === "linux"`, `process.arch === "riscv64"` and a
+# musl libc, so an addon ships as the `linux-riscv64-musl` variant of its npm package. The `.node`
+# file is a wasm64 side module (WasmOS `docs/abi.md` section 13) that Node's `dlopen` loads and
+# binds against `node` and `libc.so` by name.
+#
+# Drivers:
+#   - "napi-rs" : a napi-rs `cdylib` from a git checkout, built with `cargo rustc --crate-type
+#                 cdylib` (fat LTO, one codegen unit), `-Z build-std`, a PIC target spec and
+#                 the crates.io overrides in `patches/crates/` (see scripts/build_addon.py).
+#
+# Fields (napi-rs):
+#   name       catalog id (CI matrix, `scripts/build_addon.py <name>`)
+#   npm        npm package name of the published tarball
+#   version    npm version of the tarball (the upstream release it is built from)
+#   git, tag   upstream repository and the tag to build
+#   crate      cargo package of the binding
+#   features   cargo features of `crate`
+#   node_file  file name the upstream loader `require`s for linux-riscv64-musl
+#   patches    directory under `patches/` with `git apply` patches for the checkout (optional)
+#   license    SPDX license of the upstream project (its LICENSE file is packed if present)
+
+[[addon]]
+name = "rolldown-binding-1.2.14"
+npm = "@rolldown/binding-linux-riscv64-musl"
+version = "1.2.14"
+driver = "napi-rs"
+git = "https://github.com/rolldown/rolldown.git"
+tag = "v1.2.14"
+crate = "rolldown_binding"
+# musl malloc instead of mimalloc: no C allocator to port, and the binding's
+# `#[global_allocator]` is compiled out.
+features = ["default_global_allocator"]
+node_file = "rolldown-binding.linux-riscv64-musl.node"
+patches = "rolldown"
+license = "MIT"
+description = "rolldown's napi-rs binding (@rolldown/binding) for WasmOS: linux-riscv64-musl, a wasm64 side module"
+
+[[addon]]
+name = "rolldown-binding-1.2.15"
+npm = "@rolldown/binding-linux-riscv64-musl"
+version = "1.2.15"
+driver = "napi-rs"
+git = "https://github.com/rolldown/rolldown.git"
+tag = "v1.2.15"
+crate = "rolldown_binding"
+features = ["default_global_allocator"]
+node_file = "rolldown-binding.linux-riscv64-musl.node"
+patches = "rolldown"
+license = "MIT"
+description = "rolldown's napi-rs binding (@rolldown/binding) for WasmOS: linux-riscv64-musl, a wasm64 side module"

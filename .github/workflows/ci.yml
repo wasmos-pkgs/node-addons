@@ -1,0 +1,164 @@
+name: Build & Publish linux-riscv64-musl Node Addons
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+  pull_request:
+    paths-ignore:
+      - "**/*.md"
+  workflow_dispatch:
+    inputs:
+      addons:
+        description: "Comma-separated addon names from addons.toml or 'all'"
+        type: string
+        default: "all"
+      publish:
+        description: "Upload tarballs to GitHub Release addons-v<abi>"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: addons-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      abi_major: ${{ steps.plan.outputs.abi_major }}
+      release_tag: ${{ steps.plan.outputs.release_tag }}
+      toolchain_digest: ${{ steps.plan.outputs.toolchain_digest }}
+      addons: ${{ steps.plan.outputs.addons }}
+      should_publish: ${{ steps.plan.outputs.should_publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Run addon pipeline unit tests
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
+      - id: plan
+        run: |
+          FT='import importlib.util, pathlib; s=importlib.util.spec_from_file_location("ft","scripts/fetch-toolchain.py"); m=importlib.util.module_from_spec(s); s.loader.exec_module(m)'
+          ABI_MAJOR=$(python3 -c "$FT; print(m.get_abi_major(pathlib.Path('toolchain.toml')))")
+          TC_DIGEST=$(python3 -c "$FT; print(m.get_toolchain_digest(pathlib.Path('toolchain.toml')))")
+          WANT="${{ inputs.addons || 'all' }}"
+          ADDONS=$(python3 -c 'import json, subprocess, sys; names = json.loads(subprocess.check_output([sys.executable, "scripts/build_addon.py", "--list"])); want = [w.strip() for w in sys.argv[1].split(",") if w.strip()]; print(json.dumps(names if want == ["all"] else [n for n in names if n in want]))' "$WANT")
+          echo "abi_major=$ABI_MAJOR" >> "$GITHUB_OUTPUT"
+          echo "release_tag=addons-v$ABI_MAJOR" >> "$GITHUB_OUTPUT"
+          echo "toolchain_digest=$TC_DIGEST" >> "$GITHUB_OUTPUT"
+          echo "addons=$ADDONS" >> "$GITHUB_OUTPUT"
+          if [[ "${{ github.event_name }}" == "push" && "${{ github.ref }}" == "refs/heads/main" ]]; then
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          elif [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.publish }}" == "true" ]]; then
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: [plan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        addon: ${{ fromJson(needs.plan.outputs.addons) }}
+    name: Build ${{ matrix.addon }} (ABI v${{ needs.plan.outputs.abi_major }})
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space (Rust build-std + fat LTO target dir)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zstd curl git patch xz-utils
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Cache toolchain archives and crates.io downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/sdk/tc-cache
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: addons-${{ matrix.addon }}-${{ hashFiles('toolchain.toml') }}-${{ hashFiles('addons.toml') }}
+          restore-keys: |
+            addons-${{ matrix.addon }}-${{ hashFiles('toolchain.toml') }}-
+            addons-
+
+      - name: Build ${{ matrix.addon }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/build_addon.py "${{ matrix.addon }}" --dist-dir dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: addon-${{ matrix.addon }}
+          path: |
+            dist/*.tgz
+            dist/report-*.json
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [plan, build]
+    if: always() && needs.plan.outputs.should_publish == 'true' && (needs.build.result == 'success' || needs.build.result == 'failure')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: addon-*
+          path: all-raw
+
+      - name: Upload tarballs to GitHub Release ${{ needs.plan.outputs.release_tag }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ABI_MAJOR: ${{ needs.plan.outputs.abi_major }}
+          RELEASE_TAG: ${{ needs.plan.outputs.release_tag }}
+          TC_DIGEST: ${{ needs.plan.outputs.toolchain_digest }}
+        run: |
+          mkdir -p out
+          find all-raw -type f \( -name '*.tgz' -o -name 'report-*.json' \) -exec cp -f {} out/ \;
+          COUNT=$(ls -1 out/*.tgz 2>/dev/null | wc -l | tr -d ' ')
+          echo "Collected $COUNT tarball(s)"
+          if [[ "$COUNT" -eq 0 ]]; then
+            echo "No addons built; nothing to publish"
+            exit 1
+          fi
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              --title "WasmOS ABI v${ABI_MAJOR} linux-riscv64-musl Node addons" \
+              --notes "Prebuilt Node.js native addons (wasm64 side modules) for WasmOS ABI v${ABI_MAJOR}, packed as npm tarballs (toolchain ${TC_DIGEST}). See README.md for usage."
+          fi
+          gh release download "$RELEASE_TAG" -p addons.json -D prev --clobber 2>/dev/null || true
+          python3 - <<'EOF'
+          import json, os, pathlib
+          base = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{os.environ['RELEASE_TAG']}"
+          prev = pathlib.Path("prev/addons.json")
+          index = {e["tarball"]: e for e in (json.loads(prev.read_text())["addons"] if prev.is_file() else [])}
+          for rep in sorted(pathlib.Path("out").glob("report-*.json")):
+              e = json.loads(rep.read_text())
+              e["url"] = f"{base}/{e['tarball']}"
+              index[e["tarball"]] = e
+          doc = {"abi": int(os.environ["ABI_MAJOR"]), "toolchain": os.environ["TC_DIGEST"], "addons": sorted(index.values(), key=lambda e: e["tarball"])}
+          pathlib.Path("out/addons.json").write_text(json.dumps(doc, indent=2) + "\n")
+          EOF
+          gh release upload "$RELEASE_TAG" out/*.tgz out/addons.json --clobber
+          cat out/addons.json

@@ -1,0 +1,30 @@
+[abi]
+major = 2
+
+[toolchain]
+repo = "wasmos-pkgs/toolchain"
+release = "0.2.15"
+postlink = "postlink-0.1.0-abi2-r0"
+llvm = "llvm-21.1.8-abi2-r0"
+musl = "musl-1.2.5-abi2-r0"
+libcxx = "libcxx-21.1.8-abi2-r0"
+rustc = "rustc-1.99.1-abi2-r0"
+
+[toolchain.digests]
+"libcxx-21.1.8-abi2-r0-wasm64.tar.zst" = "sha256:59b6ab19524a8adbe8e152d1ec5484fcaf0efd380e8d9663121edb8b1c40f5d0"
+"llvm-21.1.8-abi2-r0-darwin-arm64.tar.zst" = "sha256:7bbc4b00050f480035e496c2b7003ff85295b2433690bad0beea0b4915674eb1"
+"llvm-21.1.8-abi2-r0-linux-amd64.tar.zst" = "sha256:3c3f5f0d3cf07ecad3d8c858b9276bdf4a2d86fb8884947f5ea33fa3b9f8cacd"
+"llvm-21.1.8-abi2-r0-linux-arm64.tar.zst" = "sha256:c53ebbb3d2806d88c3f2b9d79e9282a0f01ced3f6ca7b0629c0f19e186d25417"
+"llvm-21.1.8-abi2-r0-linux-wasm64.tar.zst" = "sha256:e7f7c282378e78a47cca5a39252126d42212c10f0b25b34b23d8e5882d7df9fa"
+"llvm-21.1.8-abi2-r0-windows-amd64.tar.zst" = "sha256:b9d06ba7647e03f9eb4efb00e7ad10c53778b2cde95d39d5b6c5b36091381fe9"
+"musl-1.2.5-abi2-r0-wasm64.tar.zst" = "sha256:a9b570dc9ad9db1c000a11edc32418a62cabc4f60cd164772d006aeba49ef04e"
+"postlink-0.1.0-abi2-r0-darwin-arm64.tar.zst" = "sha256:1071441f9a88bec41491aaf6566e8cf918b29863c1d26b04ae881b6096f7e186"
+"postlink-0.1.0-abi2-r0-linux-amd64.tar.zst" = "sha256:b1260a8e743d0a0ccffb284a610c9620ed08c4407ee2633e7c00bd412f3645c5"
+"postlink-0.1.0-abi2-r0-linux-arm64.tar.zst" = "sha256:73a7bd69aa5144d7c656b90bbb506330136b5f1f1a75d2c05732aa180d8c4b98"
+"postlink-0.1.0-abi2-r0-linux-wasm64.tar.zst" = "sha256:1c88309bcf245a90c5cc0879657b7b6d17effb6391bc3c8b812f2a5eda27c212"
+"postlink-0.1.0-abi2-r0-windows-amd64.tar.zst" = "sha256:3a3967fb63fe0483b6bf7c81b87c1a3015f36cea5598cfe6a502221d375f26d5"
+"rustc-1.99.1-abi2-r0-darwin-arm64.tar.zst" = "sha256:4f4c242e5085e849c29100b791ddff4ddf4d917de5cc4ebafefa52dd359dc131"
+"rustc-1.99.1-abi2-r0-linux-amd64.tar.zst" = "sha256:f6fbf87b1768ceca5bf7a1826825e6d120d810b489e96b7e27a98bbb065b31d4"
+"rustc-1.99.1-abi2-r0-linux-arm64.tar.zst" = "sha256:b2b6ba7defba9f214091759a3d959e0277ddde6e6495b6f2977721bcb330515f"
+"rustc-1.99.1-abi2-r0-linux-wasm64.tar.zst" = "sha256:80e89ffb8a3ab5d42d53d1c3a94f7f2fae898beaeee750b559c94a4e48bcfb59"
+"rustc-1.99.1-abi2-r0-windows-amd64.tar.zst" = "sha256:cfbdc4fa5370d89eb3bed9aec2aaa2ff3526ae5f3781de2e013655aba5aefd55"

@@ -1,0 +1,65 @@
+wasmos: rustix's libc backend learns wasm64 musl: asm-generic ioctl direction bits,
+no duplicate STATX_* re-exports (libc has them), and AtFlags::STATX_* (glibc-only upstream;
+oxc_resolver uses AtFlags::STATX_DONT_SYNC on every Linux; libc defines AT_STATX_* for wasm64).
+
+diff --git a/src/backend/libc/c.rs b/src/backend/libc/c.rs
+index 5eeff95..27a32a0 100644
+--- a/src/backend/libc/c.rs
++++ b/src/backend/libc/c.rs
+@@ -482,7 +482,8 @@ pub(super) use readwrite_pv64v2::{preadv64v2 as preadv2, pwritev64v2 as pwritev2
+     not(any(
+         target_os = "emscripten",
+         target_env = "gnu",
+-        all(target_arch = "loongarch64", target_env = "musl")
++        all(target_arch = "loongarch64", target_env = "musl"),
++        all(target_arch = "wasm64", target_env = "musl")
+     ))
+ ))]
+ mod statx_flags {
+@@ -506,7 +507,8 @@ mod statx_flags {
+         target_os = "android",
+         target_os = "emscripten",
+         target_env = "gnu",
+-        all(target_arch = "loongarch64", target_env = "musl")
++        all(target_arch = "loongarch64", target_env = "musl"),
++        all(target_arch = "wasm64", target_env = "musl")
+     ))
+ ))]
+ pub(crate) use statx_flags::*;
+diff --git a/src/backend/libc/fs/types.rs b/src/backend/libc/fs/types.rs
+index b8944ad..ec86238 100644
+--- a/src/backend/libc/fs/types.rs
++++ b/src/backend/libc/fs/types.rs
+@@ -67,15 +67,15 @@ bitflags! {
+         const RESOLVE_BENEATH = bitcast!(c::AT_RESOLVE_BENEATH);
+ 
+         /// `AT_STATX_SYNC_AS_STAT`
+-        #[cfg(all(target_os = "linux", target_env = "gnu"))]
++        #[cfg(all(target_os = "linux", any(target_env = "gnu", target_arch = "wasm64")))]
+         const STATX_SYNC_AS_STAT = bitcast!(c::AT_STATX_SYNC_AS_STAT);
+ 
+         /// `AT_STATX_FORCE_SYNC`
+-        #[cfg(all(target_os = "linux", target_env = "gnu"))]
++        #[cfg(all(target_os = "linux", any(target_env = "gnu", target_arch = "wasm64")))]
+         const STATX_FORCE_SYNC = bitcast!(c::AT_STATX_FORCE_SYNC);
+ 
+         /// `AT_STATX_DONT_SYNC`
+-        #[cfg(all(target_os = "linux", target_env = "gnu"))]
++        #[cfg(all(target_os = "linux", any(target_env = "gnu", target_arch = "wasm64")))]
+         const STATX_DONT_SYNC = bitcast!(c::AT_STATX_DONT_SYNC);
+ 
+         /// <https://docs.rs/bitflags/*/bitflags/#externally-defined-flags>
+diff --git a/src/ioctl/linux.rs b/src/ioctl/linux.rs
+index 8d96a1b..d244588 100644
+--- a/src/ioctl/linux.rs
++++ b/src/ioctl/linux.rs
+@@ -51,7 +51,8 @@ const DIR_MASK: Opcode = (1 << DIR_BITS) - 1;
+     target_arch = "riscv32",
+     target_arch = "riscv64",
+     target_arch = "loongarch64",
+-    target_arch = "csky"
++    target_arch = "csky",
++    target_arch = "wasm64"
+ ))]
+ mod consts {
+     use super::Opcode;

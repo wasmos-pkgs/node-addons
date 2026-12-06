@@ -1,0 +1,13 @@
+diff --git a/dist/native.js b/dist/native.js
+index 4db984c..a1b2e72 100644
+--- a/dist/native.js
++++ b/dist/native.js
+@@ -194,6 +194,8 @@ function targetFor(platform, arch, musl) {
+     if (platform === "linux" && (arch === "x64" || arch === "arm64")) {
+         return `linux-${arch}-${musl ? "musl" : "gnu"}`;
+     }
++    if (platform === "linux" && arch === "riscv64" && musl)
++        return "linux-riscv64-musl";
+     return undefined;
+ }
+ function bundledTarget() {

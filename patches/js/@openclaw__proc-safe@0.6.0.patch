@@ -1,0 +1,30 @@
+diff --git a/dist/identity.js b/dist/identity.js
+index 41f0e58..47bc229 100644
+--- a/dist/identity.js
++++ b/dist/identity.js
+@@ -3,8 +3,9 @@ import { fromNativeError } from "./native-error.js";
+ import { getNativeBinding, validatePid } from "./native.js";
+ import { walkProcessAncestry } from "./identity-ancestry.js";
+ function platformSupported() {
+-    return ["darwin", "linux", "win32", "freebsd"].includes(process.platform)
+-        && ["x64", "arm64"].includes(process.arch);
++    return (["darwin", "linux", "win32", "freebsd"].includes(process.platform)
++        && ["x64", "arm64"].includes(process.arch))
++        || (process.platform === "linux" && process.arch === "riscv64");
+ }
+ /** null means no kernel object exists; retained exited objects still have an identity. */
+ export function readProcessIdentity(pid) {
+diff --git a/dist/native.js b/dist/native.js
+index ba2a1f1..9dce659 100644
+--- a/dist/native.js
++++ b/dist/native.js
+@@ -172,7 +172,8 @@ function target() {
+     const { platform, arch } = process;
+     const suffix = platform === "linux" ? `-${isMusl() ? "musl" : "gnu"}` : platform === "win32" ? "-msvc" : "";
+     targetDescription = `${platform}-${arch}${suffix}`;
+-    if ((arch === "x64" || arch === "arm64") && ["darwin", "freebsd", "win32", "linux"].includes(platform)) {
++    if (((arch === "x64" || arch === "arm64") && ["darwin", "freebsd", "win32", "linux"].includes(platform)) ||
++        targetDescription === "linux-riscv64-musl") {
+         selectedTarget = targetDescription;
+     }
+     return selectedTarget;

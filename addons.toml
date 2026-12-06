@@ -20,6 +20,9 @@
 #   node_file  file name the upstream loader `require`s for linux-riscv64-musl
 #   patches    directory under `patches/` with `git apply` patches for the checkout (optional)
 #   license    SPDX license of the upstream project (its LICENSE file is packed if present)
+#
+# Some upstream loaders only select x64 and arm64 packages. Patches for their npm `dist/` files,
+# applied by the consuming project with `pnpm patch` (not by the build), are in `patches/js/`.
 
 [[addon]]
 name = "rolldown-binding-1.2.14"
@@ -65,3 +68,56 @@ node_file = "oxfmt.linux-riscv64-musl.node"
 patches = "oxfmt"
 license = "MIT"
 description = "oxfmt's napi-rs binding (@oxfmt/binding) for WasmOS: linux-riscv64-musl, a wasm64 side module"
+
+[[addon]]
+name = "proc-safe-0.6.0"
+npm = "@openclaw/proc-safe-linux-riscv64-musl"
+version = "0.6.0"
+driver = "napi-rs"
+git = "https://github.com/openclaw/proc-safe.git"
+tag = "v0.6.0"
+crate = "proc-safe-native"
+# The `.node` only: upstream's package also ships `proc-safe-filesystem-launch`, a Landlock
+# exec wrapper built as a separate executable, which this catalog does not build.
+# Its loader needs `patches/js/@openclaw__proc-safe@0.6.0.patch`.
+node_file = "proc-safe-native.node"
+patches = "proc-safe"
+license = "MIT"
+description = "openclaw proc-safe's napi-rs binding (@openclaw/proc-safe) for WasmOS: linux-riscv64-musl, a wasm64 side module"
+
+[[addon]]
+name = "fs-safe-0.26.15"
+npm = "@openclaw/fs-safe-linux-riscv64-musl"
+version = "0.26.15"
+driver = "napi-rs"
+git = "https://github.com/openclaw/fs-safe.git"
+tag = "v0.26.15"
+crate = "fs-safe-native"
+# Unpatched. Its loader needs `patches/js/@openclaw__fs-safe.patch` (same for every version here).
+node_file = "fs-safe-native.node"
+license = "MIT"
+description = "openclaw fs-safe's napi-rs binding (@openclaw/fs-safe) for WasmOS: linux-riscv64-musl, a wasm64 side module"
+
+[[addon]]
+name = "fs-safe-0.27.1"
+npm = "@openclaw/fs-safe-linux-riscv64-musl"
+version = "0.27.1"
+driver = "napi-rs"
+git = "https://github.com/openclaw/fs-safe.git"
+tag = "v0.27.1"
+crate = "fs-safe-native"
+node_file = "fs-safe-native.node"
+license = "MIT"
+description = "openclaw fs-safe's napi-rs binding (@openclaw/fs-safe) for WasmOS: linux-riscv64-musl, a wasm64 side module"
+
+[[addon]]
+name = "fs-safe-0.28.2"
+npm = "@openclaw/fs-safe-linux-riscv64-musl"
+version = "0.28.2"
+driver = "napi-rs"
+git = "https://github.com/openclaw/fs-safe.git"
+tag = "v0.28.2"
+crate = "fs-safe-native"
+node_file = "fs-safe-native.node"
+license = "MIT"
+description = "openclaw fs-safe's napi-rs binding (@openclaw/fs-safe) for WasmOS: linux-riscv64-musl, a wasm64 side module"

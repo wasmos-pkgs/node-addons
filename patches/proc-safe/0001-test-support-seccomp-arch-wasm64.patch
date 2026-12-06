@@ -1,0 +1,18 @@
+wasmos: the test-only seccomp helper names its audit architecture per target, and has none
+for wasm64, so the binding does not compile. WasmOS guests present as riscv64: use
+AUDIT_ARCH_RISCV64.
+
+diff --git a/native/src/test_support/linux.rs b/native/src/test_support/linux.rs
+index 4d3b465..6fab1f1 100644
+--- a/native/src/test_support/linux.rs
++++ b/native/src/test_support/linux.rs
+@@ -8,6 +8,9 @@ pub fn install_kill_group_seccomp_filter() -> Result<()> {
+     const ARCH: u32 = 0xc000003e;
+     #[cfg(target_arch = "aarch64")]
+     const ARCH: u32 = 0xc00000b7;
++    // wasmos: wasm64 guests present as riscv64 (AUDIT_ARCH_RISCV64).
++    #[cfg(target_arch = "wasm64")]
++    const ARCH: u32 = 0xc00000f3;
+     // seccomp_data: architecture at 4, syscall at 0, low 32 bits of pid at 16.
+     // kill's pid is an int even when the register's high 32 bits are nonzero.
+     let instructions: [(u16, u8, u8, u32); 10] = [

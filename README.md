@@ -14,6 +14,8 @@ Inside WasmOS, Node.js reports `process.platform === "linux"`, `process.arch ===
 | --- | --- | --- | --- |
 | `@rolldown/binding-linux-riscv64-musl` | 1.2.14, 1.2.15 | [rolldown](https://github.com/rolldown/rolldown) `crates/rolldown_binding` | the binding behind `rolldown`, and through it Vite 8 and Vitest; built with musl malloc (`default_global_allocator`) |
 | `@oxfmt/binding-linux-riscv64-musl` | 0.74.0 | [oxc](https://github.com/oxc-project/oxc) `apps/oxfmt` (tag `oxfmt_v0.74.0`) | the binding behind `oxfmt`; built without the `allocator` feature (musl malloc, no mimalloc) |
+| `@openclaw/proc-safe-linux-riscv64-musl` | 0.6.0 | [proc-safe](https://github.com/openclaw/proc-safe) `native` (crate `proc-safe-native`, tag `v0.6.0`) | process identity and child reaping for openclaw; needs a [JS loader patch](#openclaw-proc-safe-and-fs-safe) |
+| `@openclaw/fs-safe-linux-riscv64-musl` | 0.26.15, 0.27.1, 0.28.2 | [fs-safe](https://github.com/openclaw/fs-safe) `native` (crate `fs-safe-native`, tags `v<version>`) | capability-style filesystem roots for openclaw; needs a [JS loader patch](#openclaw-proc-safe-and-fs-safe) |
 
 The release is [`addons-v2`](https://github.com/wasmos-pkgs/node-addons/releases/tag/addons-v2), named for the WasmOS ABI major as in [wasmos-pkgs/wheels](https://github.com/wasmos-pkgs/wheels). Each tarball is a release asset named the way `npm pack` names it:
 
@@ -70,6 +72,42 @@ overrides:
 
 For npm, put the same entry under `"overrides"` in `package.json`. Keep oxfmt itself on 0.74.0.
 
+### openclaw: proc-safe and fs-safe
+
+`@openclaw/proc-safe` and `@openclaw/fs-safe` list no riscv64 package among their optional dependencies, and their loaders (`dist/native.js`) only pick a native package on x64 and arm64. Under WasmOS they report `unsupported-target` and fall back to JavaScript, or fail with `helper-unavailable` where an operation needs the addon. So a project needs two things: the binding as an optional dependency, and a small patch to the loader.
+
+The patches are in [`patches/js/`](patches/js), in the format `pnpm patch-commit` writes (a git diff relative to the package root):
+
+- [`@openclaw__proc-safe@0.6.0.patch`](patches/js/@openclaw__proc-safe@0.6.0.patch): `dist/native.js` selects the target `linux-riscv64-musl`, and `dist/identity.js` accepts riscv64 Linux (its `readProcessIdentity` has an x64/arm64 check of its own).
+- [`@openclaw__fs-safe.patch`](patches/js/@openclaw__fs-safe.patch): `dist/native.js` maps linux riscv64 musl to `linux-riscv64-musl`. The file is the same in 0.26.15, 0.27.1 and 0.28.2, so one patch serves all three.
+
+Both loaders detect musl themselves, without `/usr/bin/ldd`: a `/lib/ld-musl-*` file is enough, and the WasmOS rootfs has `/lib/ld-musl-wasm64.so.1`.
+
+With pnpm, copy the patch files into your project's `patches/` directory and add to `pnpm-workspace.yaml` (one entry per version your lockfile resolves):
+
+```yaml
+packageExtensions:
+  "@openclaw/proc-safe@0.6.0":
+    optionalDependencies:
+      "@openclaw/proc-safe-linux-riscv64-musl": "https://github.com/wasmos-pkgs/node-addons/releases/download/addons-v2/openclaw-proc-safe-linux-riscv64-musl-0.6.0.tgz"
+  "@openclaw/fs-safe@0.28.2":
+    optionalDependencies:
+      "@openclaw/fs-safe-linux-riscv64-musl": "https://github.com/wasmos-pkgs/node-addons/releases/download/addons-v2/openclaw-fs-safe-linux-riscv64-musl-0.28.2.tgz"
+
+patchedDependencies:
+  "@openclaw/proc-safe@0.6.0": patches/@openclaw__proc-safe@0.6.0.patch
+  "@openclaw/fs-safe@0.28.2": patches/@openclaw__fs-safe.patch
+```
+
+Instead of copying the file, you can also let pnpm write it: `pnpm patch @openclaw/proc-safe@0.6.0` prints a temporary directory. Run `git apply /path/to/@openclaw__proc-safe@0.6.0.patch` inside it, then `pnpm patch-commit <that directory>`. pnpm stores the patch and adds the `patchedDependencies` entry. With npm, `patch-package` reads the same diffs once they are renamed to its `<name>+<version>.patch` convention.
+
+The binding's version must equal its parent's. The packages ship only the `.node` file. upstream's `proc-safe-filesystem-launch` helper is left out: it is a separate executable that restricts its child with Landlock, and `prepareFilesystemRestrictedLaunch` reports `helper-unavailable` without it.
+
+What works under WasmOS, and what does not yet:
+
+- proc-safe: `becomeChildSubreaper` / `isChildSubreaper` (WasmOS `prctl(PR_SET_CHILD_SUBREAPER)`), adoption of orphaned grandchildren, `inspectChildWaitState` and `reapChild` (`waitid`), `readProcessIdentity` and `readProcessAncestry` (`/proc/<pid>/stat`). `readProcessIdentity` of a PID that no longer exists throws `access-denied` (`visibility-policy`) instead of returning `null`. To tell a missing process from a hidden one, the binding needs a procfs without `hidepid=`, which it checks through `/proc/self/fdinfo/<fd>` (`mnt_id`). WasmOS has no `/proc/<pid>/fdinfo` yet. Upstream's `inspect` (`readProcessCommand`, `listProcesses`) only supports Darwin and Windows.
+- fs-safe: root reads, writes, opens, listings and removals load and use the addon, and escapes, symlinks and existing destinations are refused. Containment is reported as `best-effort`, not `kernel-atomic`: WasmOS has no `openat2`, so the binding uses its guarded fallback. WasmOS's `renameat2` also ignores its flags, so `RENAME_NOREPLACE` is not enforced by the kernel; fs-safe's own existence check still refuses a destination that already exists, but not one created in the race window.
+
 ### Without a package manager
 
 napi-rs loaders honour `NAPI_RS_NATIVE_LIBRARY_PATH`. Point it at the `.node` file, or at the package name:
@@ -96,6 +134,9 @@ napi-rs's loaders, npm (`npm-install-checks`) and `detect-libc`, which pnpm uses
 - **Upstream patches.** Patches for the upstream checkout live in `patches/<addon>/`:
   - `rolldown` keeps mimalloc's C sources out of the wasm64 build.
   - `oxfmt` turns off oxc's `tail_expr_drop_order` lint. With it on, rustc 1.99.1 panics building MIR for the glue napi-derive generates for oxfmt's `async fn`s (`format`, `run_cli`, `js_text_to_doc`).
+  - `proc-safe` gives the test-only seccomp helper (`installKillGroupSeccompFilter`) an audit architecture for wasm64. It names one per target and had none, so the crate did not compile. WasmOS guests present as riscv64, so it is `AUDIT_ARCH_RISCV64`.
+  - fs-safe builds unpatched. Its `zstd-sys` C sources compile with the toolchain's clang, and `bzip2` 0.6 is pure Rust (`libbz2-rs-sys`).
+- **JS patches.** [`patches/js/`](patches/js) is not used by the build. It holds patches for the upstream npm packages whose loaders need to learn `linux-riscv64-musl`; see [openclaw: proc-safe and fs-safe](#openclaw-proc-safe-and-fs-safe).
 - **Build.** The build runs `cargo rustc --crate-type cdylib` with fat LTO and one codegen unit. This is required, not an optimisation:
   - napi-rs registers each `#[napi]` function and class from a `#[used]` `.init_array` static.
   - For wasm targets rustc writes no `symbols.o` that keeps such statics of dependency crates linked.
@@ -119,4 +160,5 @@ ls dist/   # rolldown-binding-linux-riscv64-musl-1.2.14.tgz  report-rolldown-bin
 
 1. Add an `[[addon]]` entry to `addons.toml`: its npm name with the `-linux-riscv64-musl` suffix, version, git and tag, binding crate, features, and the `.node` file name the upstream loader `require`s for linux riscv64 musl.
 2. Put patches for the upstream source in `patches/<name>/`. Patches for further crates.io crates go in `patches/crates/<crate>/`, which applies them to every addon that uses that crate.
-3. Build it locally, then load it under WasmOS before pushing.
+3. If the upstream loader refuses riscv64 (it reports `unsupported-target`, or `require`s no `-linux-riscv64-musl` package), put a patch for its `dist/` files in `patches/js/`, named the way `pnpm patch-commit` names it, and describe it in the usage section.
+4. Build it locally, then load it under WasmOS before pushing.

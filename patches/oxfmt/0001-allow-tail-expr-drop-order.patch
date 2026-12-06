@@ -1,0 +1,15 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index f4f2e23d..90f63975 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -23,7 +23,9 @@ absolute_paths_not_starting_with_crate = "warn"
+ non_ascii_idents = "warn"
+ unit_bindings = "warn"
+ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage)', 'cfg(coverage_nightly)'] }
+-tail_expr_drop_order = "warn"
++# wasmos: the toolchain rustc ICEs building MIR for napi-derive's async-fn glue when this lint
++# is on (rustc_mir_build scope.rs `build_scope_drops` assertion).
++tail_expr_drop_order = "allow"
+ unsafe_op_in_unsafe_fn = "warn"
+ unused_unsafe = "warn"
+ 

@@ -50,3 +50,18 @@ node_file = "rolldown-binding.linux-riscv64-musl.node"
 patches = "rolldown"
 license = "MIT"
 description = "rolldown's napi-rs binding (@rolldown/binding) for WasmOS: linux-riscv64-musl, a wasm64 side module"
+
+[[addon]]
+name = "oxfmt-binding-0.74.0"
+npm = "@oxfmt/binding-linux-riscv64-musl"
+version = "0.74.0"
+driver = "napi-rs"
+git = "https://github.com/oxc-project/oxc.git"
+tag = "oxfmt_v0.74.0"
+crate = "oxfmt"
+# Default features only (`napi`): upstream's release build adds `allocator` (mimalloc), which
+# is left off, so the binding uses musl malloc and no C allocator is compiled.
+node_file = "oxfmt.linux-riscv64-musl.node"
+patches = "oxfmt"
+license = "MIT"
+description = "oxfmt's napi-rs binding (@oxfmt/binding) for WasmOS: linux-riscv64-musl, a wasm64 side module"

@@ -188,7 +188,10 @@ sys.exit(subprocess.call(cmd))
 def checkout(entry: dict, work: pathlib.Path) -> pathlib.Path:
     src = work / "src" / f"{entry['name']}"
     stamp = src / ".wasmos-patched"
-    if src.is_dir() and not stamp.is_file():
+    # A build rewrites Cargo.lock with the `[patch]` path sources, which hides the locked
+    # crates.io versions from `crate_overrides`: every build starts from the checkout's lock.
+    lock_copy = src / ".wasmos-Cargo.lock"
+    if src.is_dir() and not (stamp.is_file() and lock_copy.is_file()):
         shutil.rmtree(src)
     if not src.is_dir():
         src.parent.mkdir(parents=True, exist_ok=True)
@@ -196,7 +199,10 @@ def checkout(entry: dict, work: pathlib.Path) -> pathlib.Path:
         if entry.get("patches"):
             for patch in sorted((PATCHES / entry["patches"]).glob("*.patch")):
                 run(["git", "apply", "--verbose", patch], cwd=src)
+        shutil.copy2(src / "Cargo.lock", lock_copy)
         stamp.write_text("ok\n")
+    else:
+        shutil.copy2(lock_copy, src / "Cargo.lock")
     return src
 
 

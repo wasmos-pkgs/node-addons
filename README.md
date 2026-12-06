@@ -13,6 +13,7 @@ Inside WasmOS, Node.js reports `process.platform === "linux"`, `process.arch ===
 | npm package | versions | upstream | notes |
 | --- | --- | --- | --- |
 | `@rolldown/binding-linux-riscv64-musl` | 1.2.14, 1.2.15 | [rolldown](https://github.com/rolldown/rolldown) `crates/rolldown_binding` | the binding behind `rolldown`, and through it Vite 8 and Vitest; built with musl malloc (`default_global_allocator`) |
+| `@oxfmt/binding-linux-riscv64-musl` | 0.74.0 | [oxc](https://github.com/oxc-project/oxc) `apps/oxfmt` (tag `oxfmt_v0.74.0`) | the binding behind `oxfmt`; built without the `allocator` feature (musl malloc, no mimalloc) |
 
 The release is [`addons-v2`](https://github.com/wasmos-pkgs/node-addons/releases/tag/addons-v2), named for the WasmOS ABI major as in [wasmos-pkgs/wheels](https://github.com/wasmos-pkgs/wheels). Each tarball is a release asset named the way `npm pack` names it:
 
@@ -58,6 +59,17 @@ The `overrides` entry keeps rolldown on the version the binding was built for. A
 
 To prepare a `node_modules` for WasmOS on another machine, such as macOS, keep the binding an optional dependency and name the target platform: `npm install --os=linux --cpu=riscv64 --libc=musl`. npm then installs it and skips the host's own `@rolldown/binding-*`. As a regular dependency, npm refuses it on a non-matching host (`EBADPLATFORM`).
 
+### oxfmt
+
+oxfmt 0.74.0 already lists `@oxfmt/binding-linux-riscv64-musl` among its optional dependencies, but the one on npm is a RISC-V ELF, which WasmOS's Node cannot load (`Exec format error`). Point the dependency at the tarball instead, with an override. For pnpm, in `pnpm-workspace.yaml`:
+
+```yaml
+overrides:
+  "@oxfmt/binding-linux-riscv64-musl@0.74.0": "https://github.com/wasmos-pkgs/node-addons/releases/download/addons-v2/oxfmt-binding-linux-riscv64-musl-0.74.0.tgz"
+```
+
+For npm, put the same entry under `"overrides"` in `package.json`. Keep oxfmt itself on 0.74.0.
+
 ### Without a package manager
 
 napi-rs loaders honour `NAPI_RS_NATIVE_LIBRARY_PATH`. Point it at the `.node` file, or at the package name:
@@ -81,7 +93,9 @@ napi-rs's loaders, npm (`npm-install-checks`) and `detect-libc`, which pnpm uses
   - `rustix` and `linux-raw-sys` learn wasm64.
   - `napi-sys` binds N-API at load time instead of through `dlopen(NULL)`/`dlsym`.
   - `napi` exports `napi_register_wasm_v1`, the initializer WasmOS's Node looks up (`node_api.h`'s `__wasm__` branch).
-- **Upstream patches.** Patches for the upstream checkout live in `patches/<addon>/`.
+- **Upstream patches.** Patches for the upstream checkout live in `patches/<addon>/`:
+  - `rolldown` keeps mimalloc's C sources out of the wasm64 build.
+  - `oxfmt` turns off oxc's `tail_expr_drop_order` lint. With it on, rustc 1.99.1 panics building MIR for the glue napi-derive generates for oxfmt's `async fn`s (`format`, `run_cli`, `js_text_to_doc`).
 - **Build.** The build runs `cargo rustc --crate-type cdylib` with fat LTO and one codegen unit. This is required, not an optimisation:
   - napi-rs registers each `#[napi]` function and class from a `#[used]` `.init_array` static.
   - For wasm targets rustc writes no `symbols.o` that keeps such statics of dependency crates linked.

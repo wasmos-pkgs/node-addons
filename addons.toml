@@ -70,6 +70,21 @@ license = "MIT"
 description = "oxfmt's napi-rs binding (@oxfmt/binding) for WasmOS: linux-riscv64-musl, a wasm64 side module"
 
 [[addon]]
+name = "proc-safe-0.4.2"
+npm = "@openclaw/proc-safe-linux-riscv64-musl"
+version = "0.4.2"
+driver = "napi-rs"
+git = "https://github.com/openclaw/proc-safe.git"
+tag = "v0.4.2"
+crate = "proc-safe-native"
+# The version the published openclaw 2026.12.4 pins. As 0.6.0: the `.node` only, and its loader
+# needs `patches/js/@openclaw__proc-safe@0.6.0.patch`, whose files are the same in 0.4.2.
+node_file = "proc-safe-native.node"
+patches = "proc-safe"
+license = "MIT"
+description = "openclaw proc-safe's napi-rs binding (@openclaw/proc-safe) for WasmOS: linux-riscv64-musl, a wasm64 side module"
+
+[[addon]]
 name = "proc-safe-0.6.0"
 npm = "@openclaw/proc-safe-linux-riscv64-musl"
 version = "0.6.0"

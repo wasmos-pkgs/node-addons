@@ -14,7 +14,7 @@ Inside WasmOS, Node.js reports `process.platform === "linux"`, `process.arch ===
 | --- | --- | --- | --- |
 | `@rolldown/binding-linux-riscv64-musl` | 1.2.14, 1.2.15 | [rolldown](https://github.com/rolldown/rolldown) `crates/rolldown_binding` | the binding behind `rolldown`, and through it Vite 8 and Vitest; built with musl malloc (`default_global_allocator`) |
 | `@oxfmt/binding-linux-riscv64-musl` | 0.74.0 | [oxc](https://github.com/oxc-project/oxc) `apps/oxfmt` (tag `oxfmt_v0.74.0`) | the binding behind `oxfmt`; built without the `allocator` feature (musl malloc, no mimalloc) |
-| `@openclaw/proc-safe-linux-riscv64-musl` | 0.6.0 | [proc-safe](https://github.com/openclaw/proc-safe) `native` (crate `proc-safe-native`, tag `v0.6.0`) | process identity and child reaping for openclaw; needs a [JS loader patch](#openclaw-proc-safe-and-fs-safe) |
+| `@openclaw/proc-safe-linux-riscv64-musl` | 0.4.2, 0.6.0 | [proc-safe](https://github.com/openclaw/proc-safe) `native` (crate `proc-safe-native`, tags `v<version>`) | process identity and child reaping for openclaw; needs a [JS loader patch](#openclaw-proc-safe-and-fs-safe) |
 | `@openclaw/fs-safe-linux-riscv64-musl` | 0.26.15, 0.27.1, 0.28.2 | [fs-safe](https://github.com/openclaw/fs-safe) `native` (crate `fs-safe-native`, tags `v<version>`) | capability-style filesystem roots for openclaw; needs a [JS loader patch](#openclaw-proc-safe-and-fs-safe) |
 
 The release is [`addons-v2`](https://github.com/wasmos-pkgs/node-addons/releases/tag/addons-v2), named for the WasmOS ABI major as in [wasmos-pkgs/wheels](https://github.com/wasmos-pkgs/wheels). Each tarball is a release asset named the way `npm pack` names it:
@@ -78,7 +78,7 @@ For npm, put the same entry under `"overrides"` in `package.json`. Keep oxfmt it
 
 The patches are in [`patches/js/`](patches/js), in the format `pnpm patch-commit` writes (a git diff relative to the package root):
 
-- [`@openclaw__proc-safe@0.6.0.patch`](patches/js/@openclaw__proc-safe@0.6.0.patch): `dist/native.js` selects the target `linux-riscv64-musl`, and `dist/identity.js` accepts riscv64 Linux (its `readProcessIdentity` has an x64/arm64 check of its own).
+- [`@openclaw__proc-safe@0.6.0.patch`](patches/js/@openclaw__proc-safe@0.6.0.patch): `dist/native.js` selects the target `linux-riscv64-musl`, and `dist/identity.js` accepts riscv64 Linux (its `readProcessIdentity` has an x64/arm64 check of its own). The two files are the same in 0.4.2, the version the published `openclaw` 2026.12.4 pins, so the patch serves it too.
 - [`@openclaw__fs-safe.patch`](patches/js/@openclaw__fs-safe.patch): `dist/native.js` maps linux riscv64 musl to `linux-riscv64-musl`. The file is the same in 0.26.15, 0.27.1 and 0.28.2, so one patch serves all three.
 
 Both loaders detect musl themselves, without `/usr/bin/ldd`: a `/lib/ld-musl-*` file is enough, and the WasmOS rootfs has `/lib/ld-musl-wasm64.so.1`.
